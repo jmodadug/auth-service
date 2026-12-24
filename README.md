@@ -23,14 +23,20 @@ Always open: `/actuator/health/**`, `/actuator/info`, Swagger (`/swagger-ui/**`,
 
 ```groovy
 repositories {
-    mavenCentral()
-    maven {
-        url = uri('https://maven.pkg.github.com/jmodadug/lib-auth')
-        credentials {
-            username = findProperty('gpr.user') ?: System.getenv('GITHUB_ACTOR')
-            password = findProperty('gpr.key') ?: System.getenv('GITHUB_TOKEN')
+    // com.rideapp only from GitHub Packages, everything else only from Maven Central
+    exclusiveContent {
+        forRepository {
+            maven {
+                url = uri('https://maven.pkg.github.com/jmodadug/lib-auth')
+                credentials {
+                    username = findProperty('gpr.user') ?: System.getenv('GITHUB_ACTOR')
+                    password = findProperty('gpr.key') ?: System.getenv('GITHUB_TOKEN')
+                }
+            }
         }
+        filter { includeGroup 'com.rideapp' }
     }
+    mavenCentral()
 }
 
 dependencies {
