@@ -74,7 +74,7 @@ class RideAppSecurityConfigurationTest {
     @Test
     void defaults() {
         RideAppAuthProperties props = new RideAppAuthProperties(SECRET, null, null, null);
-        assertThat(props.issuer()).isEqualTo("svc-account-service");
+        assertThat(props.issuer()).isEqualTo("account-service");
         assertThat(props.publicPaths()).isEmpty();
         assertThat(props.adminPaths()).containsExactly("/v1/admin/**");
     }

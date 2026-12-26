@@ -15,7 +15,7 @@ import java.util.List;
 @ConfigurationProperties("rideapp.auth")
 public record RideAppAuthProperties(String jwtSecret, String issuer, List<String> publicPaths, List<String> adminPaths) {
 
-    public static final String DEFAULT_ISSUER = "svc-account-service";
+    public static final String DEFAULT_ISSUER = "account-service";
 
     public RideAppAuthProperties {
         if (jwtSecret == null || jwtSecret.length() < 32) {

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 `lib-auth`: shared auth library for RideApp services (com.rideapp:lib-auth), published to GitHub Packages.
-It checks tokens; only svc-account-service issues them.
+It checks tokens; only account-service issues them.
 
 ## Commands
 ```bash
