@@ -1,7 +1,7 @@
 # lib-auth
 
 Shared auth for RideApp services. Every service adds it as a dependency to check access tokens the same way.
-Tokens are **issued** only by `svc-account-service` (phone OTP login); this library **checks** them.
+Tokens are **issued** only by `account-service` (phone OTP login); this library **checks** them.
 
 ## What you get
 
@@ -50,7 +50,7 @@ dependencies {
 rideapp:
   auth:
     jwt-secret: ${JWT_SECRET}         # same value in every service, 32+ characters
-    issuer: svc-account-service       # default
+    issuer: account-service       # default
     public-paths: []                  # e.g. [/v1/auth/**]
 ```
 
