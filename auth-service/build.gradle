@@ -1,0 +1,49 @@
+// The Spring Boot application: controllers, services, repositories, entities.
+plugins {
+    id 'org.springframework.boot'
+}
+
+description = 'Auth: registration, login with a password, access tokens (JWT) and refresh tokens'
+
+dependencies {
+    implementation project(':auth-service-contract')
+
+    runtimeOnly project(':auth-service-db-scripts')
+
+    // Lombok (@Slf4j, @Getter, @Builder...)
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+
+    // Swagger UI + @Operation (springdoc 3.x is the line for Spring Boot 4)
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0'
+
+    // Web + validation
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // Security: BCrypt for passwords, and the same token checking every other service uses
+    // (resource server). It brings Nimbus JOSE, which also signs our tokens.
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+
+    // Database
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-liquibase'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    // Tests
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// One runnable jar with a fixed name, so the Dockerfile can copy it
+bootJar {
+    archiveFileName = 'app.jar'
+}
+jar {
+    enabled = false
+}

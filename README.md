@@ -1,89 +1,59 @@
-# lib-auth
+# auth-service
 
-Shared auth for RideApp services. Every service adds it as a dependency to check access tokens the same way.
-Tokens are **issued** only by `svc-account-service` (phone OTP login); this library **checks** them.
+Logins for RideApp: register and log in with an email or mobile number and a password, get an access token (JWT)
+and a refresh token, refresh, log out. Profiles (names and so on) live in account-service under the same user id.
 
-## What you get
+## Run it
+```bash
+# PostgreSQL with a database "rideapp" on localhost:5432 (login in application.yml or SPRING_DATASOURCE_*)
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+API on http://localhost:8083, Swagger at http://localhost:8083/swagger-ui.html.
+The `local` profile makes a throwaway signing key, so logins stop working when the service restarts.
 
-| Class | Use |
-|---|---|
-| `@EnableRideAppSecurity` | Turns on security: stateless, JWT (HS256) on every request, `@PreAuthorize` enabled |
-| `@CurrentUserId UUID userId` | The signed-in user's id in a controller method, taken from the token |
-| `CurrentUser.from(jwt)` | User id + role from a `Jwt` |
-| `Roles` | `RIDER`, `DRIVER`, `ADMIN` and `@PreAuthorize` expressions (`Roles.ANY_USER`, `Roles.ADMIN_ONLY`, ...) |
-| `AuthClaims` | Claim names inside the token (`role`) |
+## Endpoints
+| Method | Path | Token? | What it does |
+|---|---|---|---|
+| POST | `/v1/auth/register` | no | `{email?, phone?, password}` → 201 tokens. Email or phone (or both) required. |
+| POST | `/v1/auth/login` | no | `{identifier, password}` (email or mobile number) → tokens. 5 wrong tries lock the login for 15 minutes. |
+| POST | `/v1/auth/token/refresh` | no | `{refreshToken}` → new tokens. Each refresh token works once. |
+| POST | `/v1/auth/logout` | no | `{refreshToken}` → 204. Ends that login. |
+| GET | `/v1/auth/me` | yes | Who the token belongs to. |
+| GET | `/.well-known/jwks.json` | no | Public keys to check tokens. |
 
-Always open: `/actuator/health/**`, `/actuator/info`, Swagger (`/swagger-ui/**`, `/v3/api-docs/**`).
-`/v1/admin/**` is ADMIN only. Everything else needs a token. Declare your own `SecurityFilterChain`
-(or `JwtDecoder`, ...) bean to replace the default.
-
-## Use it in a service
-
-`build.gradle`:
-
-```groovy
-repositories {
-    // com.rideapp only from GitHub Packages, everything else only from Maven Central
-    exclusiveContent {
-        forRepository {
-            maven {
-                url = uri('https://maven.pkg.github.com/jmodadug/lib-auth')
-                credentials {
-                    username = findProperty('gpr.user') ?: System.getenv('GITHUB_ACTOR')
-                    password = findProperty('gpr.key') ?: System.getenv('GITHUB_TOKEN')
-                }
-            }
-        }
-        filter { includeGroup 'com.rideapp' }
-    }
-    mavenCentral()
-}
-
-dependencies {
-    implementation 'com.rideapp:lib-auth:1.0.1'
-}
+The token response:
+```json
+{ "userId": "…", "roles": ["RIDER"], "tokenType": "Bearer",
+  "accessToken": "eyJ…", "expiresIn": 900, "refreshToken": "…", "refreshExpiresIn": 2592000 }
 ```
 
-`application.yml`:
+## Tokens
+- **Access token**: JWT signed with RS256. Claims: `iss` (`app.auth.issuer`), `aud` (`rideapp`), `sub` = user id,
+  `roles` (`RIDER`, `DRIVER`, `ADMIN`), `iat`, `exp` (15 minutes), `jti`. Send it as `Authorization: Bearer …`.
+- **Refresh token**: a random value (stored only as a SHA-256 hash), 30 days. Refreshing gives a new one and
+  revokes the old one. If a revoked one is used again, that whole login is ended (it was probably copied).
 
+## How other services check tokens
+No shared library: Spring Security does it. Add `spring-boot-starter-security-oauth2-resource-server` and:
 ```yaml
-rideapp:
-  auth:
-    jwt-secret: ${JWT_SECRET}         # same value in every service, 32+ characters
-    issuer: svc-account-service       # default
-    public-paths: []                  # e.g. [/v1/auth/**]
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8083/.well-known/jwks.json
+          issuer-uri: # leave empty; check the issuer with a validator (see auth-service SecurityConfig)
 ```
+Read the user id with `@AuthenticationPrincipal Jwt jwt` → `UUID.fromString(jwt.getSubject())`, and map the `roles`
+claim to `ROLE_*` authorities as in this service's `SecurityConfig`.
 
-Application class:
-
-```java
-@SpringBootApplication
-@EnableRideAppSecurity
-public class TripServiceApplication { ... }
+## The signing key
+Never in the repo. Make one per environment and store it in the secret store (GCP Secret Manager):
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out auth-signing.pem   # PKCS#8 PEM
 ```
+Give it to the service as `APP_AUTH_SIGNING_PRIVATEKEYPEM`, and set `APP_AUTH_SIGNING_KEYID` to a new id
+whenever the key changes. Delete the local file afterwards.
 
-Controller:
-
-```java
-@GetMapping("/v1/trips")
-@PreAuthorize(Roles.ANY_USER)
-public List<TripResponse> myTrips(@CurrentUserId UUID userId) { ... }
-```
-
-### Credentials for GitHub Packages
-
-GitHub needs a token even to download packages.
-
-- **Your Mac:** create a classic token with `read:packages`, then add to `~/.gradle/gradle.properties`
-  (not the project's file, so it is never committed):
-  ```
-  gpr.user=jmodadug
-  gpr.key=<token>
-  ```
-- **GitHub Actions:** pass `GITHUB_ACTOR` / `GITHUB_TOKEN` to the Gradle steps, and give the service's repo
-  access under the package's **Package settings → Manage Actions access**.
-
-## Releasing
-
-Every push to `main` publishes `1.0.<run number>`. Change `version` in `gradle.properties` for a new major/minor.
-Scripts in `cicd/scripts` do the same steps locally.
+## Credits
+Started from ideas in [spring-boot-jwt](https://github.com/murraco/spring-boot-jwt) (MIT); see `LICENSE-THIRD-PARTY`.

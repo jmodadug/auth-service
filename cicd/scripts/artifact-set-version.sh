@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides the version for this build, writes it to gradle.properties and prints it.
-#   main branch in CI:  <major.minor>.<CI run number>     e.g. 1.0.42
-#   anything else:      <major.minor>.0-<git sha>-SNAPSHOT e.g. 1.0.0-3f9c2ab-SNAPSHOT
+#   main branch in CI:  <major.minor>.<CI run number>     e.g. 0.1.42
+#   anything else:      <major.minor>.0-<git sha>-SNAPSHOT e.g. 0.1.0-3f9c2ab-SNAPSHOT
 #   or pass one:        cicd/scripts/artifact-set-version.sh 1.0.0
 set -euo pipefail
 cd "$(dirname "$0")/../.."

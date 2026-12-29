@@ -1,0 +1,78 @@
+# Local development values. Never put a real password or key here: this repo is public.
+# Any value can still be replaced by an environment variable with the same name in capitals,
+# e.g. SPRING_DATASOURCE_PASSWORD, SERVER_PORT, APP_AUTH_SIGNING_PRIVATEKEYPEM (that's how other environments set them).
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/rideapp
+    username: rideapp                  # local Postgres login (or SPRING_DATASOURCE_USERNAME / _PASSWORD)
+    password: rideapp
+    hikari:
+      schema: ${app.database.schema}   # every connection works in this service's schema
+  jackson:
+    default-property-inclusion: non_null   # leave empty fields out of JSON responses
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: ${app.database.schema}
+    hibernate:
+      ddl-auto: validate   # Liquibase owns the schema; Hibernate only checks it matches
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml   # from auth-service-db-scripts
+    default-schema: ${app.database.schema}     # tables and Liquibase's history live in this service's schema
+
+server:
+  port: 8083
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"   # every line shows the request id (X-Request-Id)
+  level:
+    com.rideapp: INFO
+  # In real environments set LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs for JSON logs (request id included).
+
+springdoc:
+  default-produces-media-type: application/json
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+# All business settings of this service live here (no hard-coded limits in the code).
+app:
+  database:
+    schema: auth               # this service's own schema in the shared rideapp database
+  cors:
+    allowed-origins:           # websites that may call this service from a browser (web rider app, admin)
+      - http://localhost:8090  # rider app on the web (expo start --port 8090)
+
+  auth:
+    issuer: http://localhost:8083   # other services accept only tokens with this "iss" (set per environment)
+    audience: rideapp
+    access-token-ttl: 15m      # short: an access token can't be taken back once issued
+    refresh-token-ttl: 30d     # how long a phone stays logged in without using the app
+    signing:
+      key-id: rideapp-local-1  # change together with the key
+      private-key-pem:         # NEVER here. Set APP_AUTH_SIGNING_PRIVATEKEYPEM from the secret store
+      generate-if-missing: false   # true only in the local profile and tests
+    password:
+      min-length: 8
+      max-failed-logins: 5     # wrong passwords in a row before the login is locked
+      lock-duration: 15m
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+logging:
+  level:
+    com.rideapp: DEBUG
+app:
+  auth:
+    signing:
+      generate-if-missing: true   # throwaway key: logins stop working when the service restarts

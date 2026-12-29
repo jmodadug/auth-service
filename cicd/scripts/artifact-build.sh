@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
-# Builds the library jar and sources jar (build/libs).
+# Builds the runnable jar and the Docker image tagged with the current version.
+#   IMAGE  image name (default ghcr.io/jmodadug/auth-service)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-./gradlew --no-daemon assemble
+
+IMAGE="${IMAGE:-ghcr.io/jmodadug/auth-service}"
+VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)
+
+./gradlew --no-daemon assemble        # auth-service/build/libs/app.jar + the contract jar
+docker build -t "${IMAGE}:${VERSION}" .
+echo "Built ${IMAGE}:${VERSION}"
