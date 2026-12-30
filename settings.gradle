@@ -1,1 +1,5 @@
-rootProject.name = 'lib-auth'
+rootProject.name = 'auth-service'
+
+include 'auth-service-contract'
+include 'auth-service-db-scripts'
+include 'auth-service'

@@ -1,6 +1,6 @@
 name: CI
 
-# Pull requests: test + build.  Push to main: the same, then publish 1.0.<run number> to GitHub Packages.
+# Pull requests: test + build the image.  Push to main: the same, then push the image to GHCR.
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ on:
 
 permissions:
   contents: read
-  packages: write
+  packages: write   # push the Docker image to ghcr.io
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,6 +17,28 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: rideapp
+          POSTGRES_USER: rideapp
+          POSTGRES_PASSWORD: rideapp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rideapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # CI's own database login (overrides application.yml, whatever local values it holds)
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/rideapp
+      SPRING_DATASOURCE_USERNAME: rideapp
+      SPRING_DATASOURCE_PASSWORD: rideapp
+
     steps:
       - uses: actions/checkout@v4
 
@@ -33,12 +55,19 @@ jobs:
       - name: Run tests
         run: cicd/scripts/run-unit-tests.sh
 
-      - name: Build jars
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: '**/build/reports/tests/'
+
+      - name: Build jar and Docker image
         run: cicd/scripts/artifact-build.sh
 
-      - name: Publish to GitHub Packages
+      - name: Push Docker image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: cicd/scripts/artifact-push.sh
